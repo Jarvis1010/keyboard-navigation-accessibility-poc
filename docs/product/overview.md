@@ -2,21 +2,17 @@
 
 **Status:** Early draft; decisions are still open.
 
-## Initial direction
+## Direction
 
-Explore a browser extension that helps anyone test keyboard navigation for accessibility.
+Explore a Chrome extension that helps anyone test keyboard navigation on the current page. The intended experience automatically simulates navigation, visualizes the path, and reports potentially unreachable or inappropriate focus targets.
 
 ## Why
 
 People need a way to understand whether a website can be navigated with a keyboard. This proof of concept will explore how an extension might help them do that.
 
-## Open questions
+## Product plan
 
-- What should someone be able to do or learn during a keyboard-navigation test?
-- Who is the primary audience for the first version?
-- Which browser and websites should the proof of concept support?
-- What should the extension report, and what needs human judgment?
-- What would make the proof of concept successful?
+See the [draft product plan](product-plan.md) for the proposed experience, scope, success criterion, and remaining questions.
 
 ## Next steps
 
