@@ -13,7 +13,7 @@ Anyone who wants to test keyboard navigation. The proof of concept should not as
 ## First experience
 
 1. The user starts a test on the current page in Chrome.
-2. The extension automatically simulates keyboard navigation and visualizes the navigation path.
+2. The extension automatically simulates keyboard navigation, highlights each element as the test runs, and draws a path between elements.
 3. The user sees a report of potential issues, with enough information to identify each affected element and understand why it was flagged.
 4. The user reviews the findings in the context of the page.
 
@@ -46,7 +46,7 @@ On a representative test page, the extension visualizes navigation and reports e
 
 ## Open product questions
 
-- What should the visualization look like while a test is running and after it finishes?
+- How should the drawn path remain understandable on complex pages and accessible to people who cannot perceive the visualization?
 - What details should identify an affected element in the report?
 - How should the extension communicate uncertain or incomplete results?
 - Which page states, embedded content, and custom controls should the POC support?
