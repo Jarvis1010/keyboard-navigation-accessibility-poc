@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Keyboard navigation test fixture</title>
+    <style>
+      body { font: 16px system-ui, sans-serif; max-width: 42rem; margin: 3rem auto; }
+      .offscreen { position: absolute; left: -10000px; }
+      .decorative:focus { outline: 3px solid orange; }
+    </style>
+  </head>
+  <body>
+    <h1>Keyboard navigation fixture</h1>
+    <p>Use this local page to compare the extension's estimate with manual Tab navigation.</p>
+    <a href="#details">Native link</a>
+    <button type="button">Native button</button>
+    <button type="button" tabindex="2">Positive tabindex 2</button>
+    <button type="button" tabindex="1">Positive tabindex 1</button>
+    <button type="button" disabled>Disabled button</button>
+    <button type="button" aria-disabled="true">ARIA-disabled button that remains focusable</button>
+    <button type="button" aria-hidden="true">Hidden from assistive technology</button>
+    <div tabindex="0" class="decorative">Generic focus target</div>
+    <button type="button" tabindex="-1">Negative tabindex button</button>
+    <button type="button" class="offscreen">Offscreen button</button>
+    <div role="button">Interactive-looking element without tabindex</div>
+    <p id="details">This fixture has no event handlers that activate controls or change data.</p>
+  </body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Keyboard Navigation Accessibility POC",
+  "description": "Locally estimate keyboard focus order and review potential issues.",
+  "version": "0.1.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "scripting", "sidePanel"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Review keyboard navigation"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  }
+}

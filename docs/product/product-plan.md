@@ -12,12 +12,11 @@ Anyone who wants to test keyboard navigation. The proof of concept should not as
 
 ## First experience
 
-1. The user starts a test on the current page in Chrome.
-2. The extension automatically simulates keyboard navigation, highlights each element as the test runs, and draws a path between elements.
-3. The user sees a report of potential issues, with enough information to identify each affected element and understand why it was flagged.
-4. The user reviews the findings in the context of the page.
-
-The ability to faithfully simulate real keyboard navigation from a Chrome extension is an open feasibility question. The visualization must not be presented as an actual keyboard path if it is only an approximation.
+1. The user opens the extension on the current page and starts a review.
+2. The extension inspects a bounded snapshot and captures the visible page without sending keys, moving focus, scrolling, or changing page content.
+3. It estimates the sequential focus order and steps through that estimate on a local screenshot, with controls to pause and inspect targets.
+4. The user can also review an accessible ordered list and element-specific findings.
+5. The extension explains that this is an estimate, not a real Tab test or an accessibility verdict.
 
 ## Findings to explore
 
@@ -55,4 +54,4 @@ On a representative test page, the extension visualizes navigation and reports e
 
 ## Next step
 
-Refine these product decisions together before creating a development plan or writing implementation code.
+Use the technical design and development plan to guide implementation and validation. The live-page workflow remains a read-only estimate; real keyboard input is limited to manual comparison on a controlled fixture.

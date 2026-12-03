@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>Keyboard navigation review</title>
+  </head>
+  <body>
+    <main class="panel">
+      <header class="masthead">
+        <p class="eyebrow">Keyboard navigation · Local review</p>
+        <h1>Review this page</h1>
+        <p class="lede">Estimate the page's keyboard focus order and inspect possible issues.</p>
+      </header>
+
+      <section class="notice" aria-label="Test limitations">
+        <span class="notice-mark" aria-hidden="true">i</span>
+        <p>
+          This is an estimate, not a real Tab test. The page is inspected without sending
+          keys, changing focus, scrolling, or altering page content. Results stay in this
+          panel's memory. Clear them when you're finished.
+        </p>
+      </section>
+
+      <div class="actions">
+        <button id="start-test" class="button button-primary" type="button">Start page review</button>
+        <button id="cancel-test" class="button button-secondary" type="button" hidden>Stop review</button>
+      </div>
+
+      <p id="status" class="status" role="status" aria-live="polite">
+        Start a review to see the estimated focus order.
+      </p>
+      <div id="error" class="error" role="alert" hidden></div>
+
+      <section id="results" class="results" aria-labelledby="results-heading" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Current page</p>
+            <h2 id="results-heading">Estimated route</h2>
+          </div>
+          <div class="heading-tools">
+            <p id="result-count" class="result-count"></p>
+            <button id="clear-results" class="text-button clear-button" type="button">Clear results</button>
+          </div>
+        </div>
+
+        <p id="page-title" class="page-title"></p>
+        <p id="coverage-note" class="coverage-note"></p>
+
+        <figure class="visualization">
+          <div id="visual-frame" class="visual-frame">
+            <img id="page-image" alt="" />
+            <svg id="route-overlay" aria-hidden="true" preserveAspectRatio="none">
+              <polyline id="route-line"></polyline>
+              <circle id="route-target" r="13"></circle>
+            </svg>
+            <p id="visual-empty" class="visual-empty" hidden>
+              No visible targets in this viewport. The ordered list still includes offscreen
+              targets.
+            </p>
+          </div>
+          <figcaption>
+            Screenshot of the visible page at the time of review. The route is an estimate.
+          </figcaption>
+        </figure>
+
+        <div class="sequence-controls" aria-label="Estimated route controls">
+          <button id="previous-target" class="button button-secondary" type="button" disabled>
+            Previous
+          </button>
+          <p id="current-target" class="current-target">No target selected</p>
+          <button id="next-target" class="button button-secondary" type="button" disabled>
+            Next
+          </button>
+        </div>
+        <button id="play-route" class="text-button" type="button" hidden>Play route</button>
+
+        <section class="content-section" aria-labelledby="order-heading">
+          <div class="section-heading compact-heading">
+            <h3 id="order-heading">Estimated order</h3>
+            <span id="order-total" class="subtle-count"></span>
+          </div>
+          <ol id="target-list" class="target-list"></ol>
+        </section>
+
+        <section class="content-section" aria-labelledby="issues-heading">
+          <div class="section-heading compact-heading">
+            <h3 id="issues-heading">Potential issues</h3>
+            <span id="issue-total" class="subtle-count"></span>
+          </div>
+          <p id="no-issues" class="empty-message" hidden>
+            No potential issues were identified by these limited checks. This is not a
+            conformance result.
+          </p>
+          <ul id="issue-list" class="issue-list"></ul>
+        </section>
+
+        <p id="stale-note" class="stale-note" role="status" hidden>
+          The page changed during review. These results may be out of date; start a new review.
+        </p>
+      </section>
+    </main>
+    <script type="module" src="/src/panel/main.ts"></script>
+  </body>
+</html>
