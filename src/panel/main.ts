@@ -4,6 +4,7 @@ import type { ArrowSummary } from "../analysis/arrow-sweep";
 import { getPageStamp, inspectCurrentPage } from "../analysis/inspect";
 import type { ElementSnapshot, EstimatedResults, Finding, PageSnapshot } from "../analysis/model";
 import { hostPermissionForPage } from "./site-permission";
+import { initializeTabs } from "./tabs";
 import "./style.css";
 
 const MAX_ELEMENTS = 1200;
@@ -45,7 +46,10 @@ const staleNote = getElement<HTMLParagraphElement>("stale-note");
 const arrowConsent = getElement<HTMLInputElement>("arrow-consent");
 const arrowStart = getElement<HTMLButtonElement>("start-arrow");
 const arrowStop = getElement<HTMLButtonElement>("stop-arrow");
+const arrowRun = getElement<HTMLDivElement>("arrow-run");
 const arrowStatus = getElement<HTMLParagraphElement>("arrow-status");
+const arrowProgress = getElement<HTMLParagraphElement>("arrow-progress");
+const arrowAnnouncement = getElement<HTMLParagraphElement>("arrow-announcement");
 const arrowResults = getElement<HTMLElement>("arrow-results");
 const arrowList = getElement<HTMLOListElement>("arrow-list");
 
@@ -58,6 +62,8 @@ let cancelRequested = false;
 let activeTabId: number | null = null;
 let currentTab: chrome.tabs.Tab | undefined;
 let arrowController: AbortController | null = null;
+
+initializeTabs();
 
 async function refreshCurrentTab(): Promise<void> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -473,6 +479,18 @@ async function runReview(
   }
 }
 
+function setArrowStatus(status: string): void {
+  arrowStatus.textContent = status;
+  arrowProgress.textContent = status;
+  if (arrowAnnouncement.textContent !== status) arrowAnnouncement.textContent = status;
+}
+
+function restoreFocusFromStop(): void {
+  if (document.activeElement === arrowStop) {
+    document.querySelector<HTMLButtonElement>('.review-tab[aria-selected="true"]')?.focus();
+  }
+}
+
 function renderArrowResults(summary: ArrowSummary): void {
   arrowResults.hidden = false;
   arrowList.replaceChildren();
@@ -488,7 +506,7 @@ function renderArrowResults(summary: ArrowSummary): void {
     arrowList.append(item);
   }
   const status = `Testing: ${summary.results.length} of ${summary.total} controls started.`;
-  if (arrowStatus.textContent !== status) arrowStatus.textContent = status;
+  if (arrowStatus.textContent !== status) setArrowStatus(status);
 }
 
 async function startArrowTest(tab: chrome.tabs.Tab, permission: Promise<boolean>): Promise<void> {
@@ -498,11 +516,12 @@ async function startArrowTest(tab: chrome.tabs.Tab, permission: Promise<boolean>
   arrowStart.disabled = true;
   startButton.disabled = true;
   arrowConsent.disabled = true;
+  arrowRun.hidden = false;
   arrowStop.hidden = false;
   arrowStop.disabled = false;
   arrowList.replaceChildren();
   arrowResults.hidden = true;
-  arrowStatus.textContent = "Preparing the active test…";
+  setArrowStatus("Preparing the active test…");
   markResultsStale("The active arrow-key test can change this page. Start a new review for a current estimate.");
 
   const onActivated = (info: chrome.tabs.TabActiveInfo) => {
@@ -546,11 +565,11 @@ async function startArrowTest(tab: chrome.tabs.Tab, permission: Promise<boolean>
     const summary = await runArrowSweep(environment, controller.signal, renderArrowResults);
     renderArrowResults(summary);
     const coverage = summary.truncated ? " The control or inspection limit was reached; coverage is partial." : "";
-    arrowStatus.textContent = summary.reason
+    setArrowStatus(summary.reason
       ? `Test stopped: ${summary.reason} Results may be partial.${coverage}`
-      : `Test finished: ${summary.results.length} of ${summary.total} controls started.${coverage} Review observations manually.`;
+      : `Test finished: ${summary.results.length} of ${summary.total} controls started.${coverage} Review observations manually.`);
   } catch (error) {
-    arrowStatus.textContent = `Test could not start: ${error instanceof Error ? error.message : "Chrome returned an unknown error."}`;
+    setArrowStatus(`Test could not start: ${error instanceof Error ? error.message : "Chrome returned an unknown error."}`);
   } finally {
     chrome.tabs.onActivated.removeListener(onActivated);
     chrome.tabs.onUpdated.removeListener(onUpdated);
@@ -561,19 +580,21 @@ async function startArrowTest(tab: chrome.tabs.Tab, permission: Promise<boolean>
     arrowConsent.checked = false;
     arrowConsent.disabled = false;
     arrowStart.disabled = true;
+    restoreFocusFromStop();
     arrowStop.hidden = true;
+    arrowRun.hidden = true;
     startButton.disabled = false;
   }
 }
 
 arrowConsent.addEventListener("change", () => {
-  arrowStart.disabled = !arrowConsent.checked;
+  arrowStart.disabled = !arrowConsent.checked || startButton.disabled;
 });
 
 arrowStart.addEventListener("click", () => {
-  if (!arrowConsent.checked || arrowController) return;
+  if (!arrowConsent.checked || arrowController || startButton.disabled) return;
   if (currentTab?.id === undefined || currentTab.windowId === undefined || !currentTab.url) {
-    arrowStatus.textContent = "Chrome could not identify the active web page. Reopen the panel from the page's toolbar button.";
+    setArrowStatus("Chrome could not identify the active web page. Reopen the panel from the page's toolbar button.");
     return;
   }
   try {
@@ -581,14 +602,15 @@ arrowStart.addEventListener("click", () => {
     const permission = chrome.permissions.request({ origins: [pattern] });
     void startArrowTest(currentTab, permission);
   } catch (error) {
-    arrowStatus.textContent = `Test could not start: ${error instanceof Error ? error.message : "Chrome returned an unknown error."}`;
+    setArrowStatus(`Test could not start: ${error instanceof Error ? error.message : "Chrome returned an unknown error."}`);
   }
 });
 
 arrowStop.addEventListener("click", () => {
   arrowController?.abort("Stopped by the user.");
+  restoreFocusFromStop();
   arrowStop.disabled = true;
-  arrowStatus.textContent = "Stopping after the current Chrome operation…";
+  setArrowStatus("Stopping after the current Chrome operation…");
 });
 
 startButton.addEventListener("click", () => {
