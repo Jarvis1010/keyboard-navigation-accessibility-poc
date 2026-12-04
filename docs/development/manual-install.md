@@ -27,10 +27,11 @@ The build output is written to `dist/`. Chrome loads the generated directory, no
 3. Select **Load unpacked**.
 4. Choose the repository's `dist/` folder.
 5. Pin the extension from Chrome's Extensions menu if you want its toolbar button visible.
-6. Open an ordinary web page, then click the extension toolbar button to open its side panel.
-7. Select **Start page review**. Review the estimate, limitations, and potential findings.
+6. Open an ordinary HTTP(S) web page, then click the extension toolbar button to open its side panel.
+7. Select **Start page review**. If Chrome asks for access, allow access to the current host to continue.
+8. Review the estimate, limitations, and potential findings.
 
-The extension requests `activeTab`, `scripting`, and `sidePanel`. It does not request the debugger API or persistent access to all websites. Chrome does not allow inspection of certain internal or restricted pages.
+The extension requests `activeTab`, `scripting`, and `sidePanel`. When you start a review, Chrome may ask for permission to inspect the current HTTP(S) host. The request is limited to that host; the extension does not request access to all websites or use the debugger API. Chrome may retain the granted host permission until you revoke it in the extension's site-access settings or remove the extension. Chrome does not allow inspection of certain internal or restricted pages.
 
 ## Reload after changes
 

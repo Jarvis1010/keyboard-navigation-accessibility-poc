@@ -48,7 +48,7 @@ Each result should include an approximate element description (tag and available
 
 ## Permissions, privacy, and lifecycle
 
-- Prefer `activeTab`, `scripting`, and `sidePanel` for the live-page experience; do not request broad persistent host access when temporary access is sufficient. Verify the final permission set during implementation.
+- Use `activeTab`, `scripting`, and `sidePanel` as required permissions. The side panel requests an optional permission for only the current HTTP(S) host when the user starts a review; do not request all-sites access.
 - No debugger permission is needed for the default live-page estimate. If the controlled-fixture experiment requires `debugger`, keep it out of the default live-page workflow and document its broad access and user consent requirements.
 - Do not persist screenshots, element descriptors, or reports by default. No analytics, network transmission, or remote processing of page data.
 - Restrict work to the user-selected tab and explicit test action. Restricted pages, unavailable captures, permissions denied, tab navigation, cancellation, and worker interruption must produce a visible explanation, not an empty success report.

@@ -18,6 +18,8 @@ Anyone who wants to test keyboard navigation. The proof of concept should not as
 4. The user can also review an accessible ordered list and element-specific findings.
 5. The extension explains that this is an estimate, not a real Tab test or an accessibility verdict.
 
+On the first review for a site, Chrome may ask the user to grant access to that HTTP(S) host. The extension does not request access to all websites.
+
 ## Findings to explore
 
 - Interactive areas that may not be reachable by keyboard.

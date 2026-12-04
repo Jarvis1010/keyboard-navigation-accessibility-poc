@@ -2,7 +2,7 @@
 
 **Status:** In progress. Completed work is checked off; remaining validation is listed in the final phases.
 
-The unpacked extension is now loaded and enabled in Chrome, and its toolbar button is visible. The local-page smoke test is still incomplete: repeated user-input interruptions and loss of the page's accessible identity prevented safe interaction. Loading the extension alone does not verify its behavior.
+The unpacked extension is loaded in Chrome. After the toolbar action was updated and the extension reloaded, a review of the local fixture displayed a screenshot, eight estimated targets, and five potential issues. Permission-prompt behavior for a site without existing access remains to be verified.
 
 ## Goal
 
@@ -16,7 +16,7 @@ Deliver an open-source Chrome extension proof of concept that helps people inspe
 - Keep screenshots and page descriptors in panel memory only. Do not persist or transmit them.
 - Treat offscreen, hidden, disabled, ARIA, and custom controls as evidence for human review, not automatic verdicts.
 - Respect reduced-motion preferences and provide controls and an ordered list that do not depend on animation or color.
-- Use only the permissions needed for the current-tab review. The live-page workflow does not use the debugger API.
+- Request optional host access only for the current HTTP(S) host after the user starts a review. The live-page workflow does not use the debugger API or request all-sites access.
 
 ## Phases and tasks
 
@@ -53,7 +53,8 @@ Deliver an open-source Chrome extension proof of concept that helps people inspe
 - [x] Exercise result display, target selection, stale-page messaging, and clearing with a mocked Chrome API.
 - [x] Check representative text, control, and focus-indicator color pairs for WCAG AA contrast.
 - [x] Load the built extension unpacked in Chrome; confirm it is enabled and its toolbar button is visible.
-- [ ] Smoke test the side panel, current-tab access, and screenshot behavior on the local fixture.
+- [x] Smoke test the side panel, current-tab access, and screenshot behavior on the local fixture.
+- [ ] Verify granting and denying the site permission on a host without existing access.
 - [ ] Compare the estimate with manual Tab navigation on the controlled fixture and record observed differences.
 - [ ] Check keyboard-only operation and screen-reader access in Chrome; verify the reduced-motion experience with the browser preference enabled.
 - [ ] Review the findings against the fixture, including false-positive risk for hidden, offscreen, and ARIA-disabled elements.

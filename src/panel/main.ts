@@ -1,6 +1,7 @@
 import { estimateFocusOrder } from "../analysis/estimate";
 import { getPageStamp, inspectCurrentPage } from "../analysis/inspect";
 import type { ElementSnapshot, EstimatedResults, Finding, PageSnapshot } from "../analysis/model";
+import { hostPermissionForPage } from "./site-permission";
 import "./style.css";
 
 const MAX_ELEMENTS = 1200;
@@ -47,6 +48,29 @@ let selectedElementId: number | null = null;
 let playbackTimer: number | undefined;
 let cancelRequested = false;
 let activeTabId: number | null = null;
+let currentTab: chrome.tabs.Tab | undefined;
+
+async function refreshCurrentTab(): Promise<void> {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  currentTab = tab;
+}
+
+void refreshCurrentTab().catch((error: unknown) => {
+  console.error("Could not identify the active tab.", error);
+});
+
+chrome.tabs.onActivated.addListener(() => {
+  void refreshCurrentTab().catch((error: unknown) => {
+    currentTab = undefined;
+    console.error("Could not update the active tab.", error);
+  });
+});
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (tab.active && (changeInfo.url || changeInfo.status === "complete")) {
+    currentTab = tab;
+  }
+});
 
 function visibleTargets(elements: ElementSnapshot[], viewport: PageSnapshot["viewport"]): ElementSnapshot[] {
   return elements.filter(({ rect }) => {
@@ -312,12 +336,22 @@ function startPlayback(snapshot: PageSnapshot): void {
 function userFacingError(error: unknown): string {
   const detail = error instanceof Error ? error.message : "Chrome returned an unknown error.";
   if (/cannot access|permission|extensions gallery/i.test(detail)) {
-    return `Chrome did not grant access to this page. Open the extension from its toolbar button on an eligible web page, then try again. Details: ${detail}`;
+    return `Chrome could not access this site. Allow the requested site access, then try again. Details: ${detail}`;
   }
   return `The review could not finish. ${detail}`;
 }
 
-async function runReview(): Promise<void> {
+function showStartError(message: string): void {
+  errorMessage.textContent = message;
+  errorMessage.hidden = false;
+  statusMessage.textContent = "Review could not be completed.";
+}
+
+async function runReview(
+  tab: chrome.tabs.Tab,
+  permissionPattern: string,
+  permissionRequest: Promise<boolean>,
+): Promise<void> {
   stopPlayback();
   activeElements = [];
   activeSnapshot = null;
@@ -337,13 +371,23 @@ async function runReview(): Promise<void> {
   statusMessage.textContent = "Reading page structure and capturing the visible viewport…";
 
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (tab?.id === undefined || tab.windowId === undefined) {
-      throw new Error("No active browser tab is available.");
-    }
-
     const tabId = tab.id;
     const windowId = tab.windowId;
+    const tabUrl = tab.url;
+    if (tabId === undefined || windowId === undefined || !tabUrl) {
+      throw new Error("No active HTTP(S) browser page is available.");
+    }
+
+    if (!(await permissionRequest)) {
+      throw new Error(`Access to ${permissionPattern} was not granted. No page content was read.`);
+    }
+    if (cancelRequested) return;
+
+    const [activeTab] = await chrome.tabs.query({ active: true, windowId });
+    if (activeTab?.id !== tabId || activeTab.url !== tabUrl) {
+      throw new Error("The active page changed while access was being requested. Start a new review.");
+    }
+
     activeTabId = tabId;
     const [inspection] = await chrome.scripting.executeScript({
       target: { tabId },
@@ -419,7 +463,31 @@ async function runReview(): Promise<void> {
 }
 
 startButton.addEventListener("click", () => {
-  void runReview();
+  if (currentTab?.id === undefined || currentTab.windowId === undefined || !currentTab.url) {
+    showStartError("Chrome could not identify the active web page. Reopen the panel from the page's toolbar button and try again.");
+    void refreshCurrentTab().catch((error: unknown) => {
+      console.error("Could not refresh the active tab.", error);
+    });
+    return;
+  }
+
+  let permissionPattern: string;
+  try {
+    permissionPattern = hostPermissionForPage(currentTab.url);
+  } catch (error) {
+    showStartError(error instanceof Error ? error.message : "This page cannot be reviewed.");
+    return;
+  }
+
+  let permissionRequest: Promise<boolean>;
+  try {
+    permissionRequest = chrome.permissions.request({ origins: [permissionPattern] });
+  } catch (error) {
+    showStartError(userFacingError(error));
+    return;
+  }
+
+  void runReview(currentTab, permissionPattern, permissionRequest);
 });
 
 clearButton.addEventListener("click", clearResults);
