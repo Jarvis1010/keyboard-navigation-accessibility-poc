@@ -2,6 +2,8 @@
 
 **Status:** In progress. Completed work is checked off; remaining validation is listed in the final phases.
 
+The actual Chrome smoke test remains blocked: this environment exposes a VS Code preview but no Google Chrome application. Mocked browser checks do not substitute for loading the extension in Chrome.
+
 ## Goal
 
 Deliver an open-source Chrome extension proof of concept that helps people inspect an estimated keyboard focus order on the current page. The interface must distinguish estimates from real keyboard testing, provide an accessible ordered list and potential findings, and keep page data local.
