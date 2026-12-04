@@ -2,7 +2,7 @@
 
 **Status:** In progress. Completed work is checked off; remaining validation is listed in the final phases.
 
-The actual Chrome smoke test remains blocked: this environment exposes a VS Code preview but no Google Chrome application. Mocked browser checks do not substitute for loading the extension in Chrome.
+The unpacked extension is now loaded and enabled in Chrome, and its toolbar button is visible. The local-page smoke test is still incomplete: repeated user-input interruptions and loss of the page's accessible identity prevented safe interaction. Loading the extension alone does not verify its behavior.
 
 ## Goal
 
@@ -52,7 +52,8 @@ Deliver an open-source Chrome extension proof of concept that helps people inspe
 - [x] Run type checking, unit tests, production build, and dependency audit.
 - [x] Exercise result display, target selection, stale-page messaging, and clearing with a mocked Chrome API.
 - [x] Check representative text, control, and focus-indicator color pairs for WCAG AA contrast.
-- [ ] Load the built extension in Chrome using the unpacked workflow and verify the actual toolbar, side panel, current-tab access, and screenshot behavior.
+- [x] Load the built extension unpacked in Chrome; confirm it is enabled and its toolbar button is visible.
+- [ ] Smoke test the side panel, current-tab access, and screenshot behavior on the local fixture.
 - [ ] Compare the estimate with manual Tab navigation on the controlled fixture and record observed differences.
 - [ ] Check keyboard-only operation and screen-reader access in Chrome; verify the reduced-motion experience with the browser preference enabled.
 - [ ] Review the findings against the fixture, including false-positive risk for hidden, offscreen, and ARIA-disabled elements.
