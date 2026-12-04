@@ -1,6 +1,7 @@
 import type { ElementSnapshot, PageSnapshot, ViewportSize } from "./model";
+import type { ReviewRegistry } from "./page-highlight";
 
-export function inspectCurrentPage(maxElements: number): PageSnapshot {
+export function inspectCurrentPage(maxElements: number, reviewId: string): PageSnapshot {
   const interactiveSelector = [
     "a[href]",
     "area[href]",
@@ -151,6 +152,30 @@ export function inspectCurrentPage(maxElements: number): PageSnapshot {
     documentWidth: document.documentElement.scrollWidth,
     documentHeight: document.documentElement.scrollHeight,
   };
+
+  const fingerprint = (element: Element): string => JSON.stringify([
+    element.tagName, element.id, element.getAttribute("role"), element.getAttribute("type"),
+    element.getAttribute("href"), element.getAttribute("tabindex"), element.getAttribute("aria-label"),
+    element.getAttribute("aria-labelledby"), element.getAttribute("aria-hidden"),
+    (element.getAttribute("aria-labelledby") ?? "").split(/\s+/)
+      .map((id) => document.getElementById(id)?.textContent?.trim().slice(0, 100) ?? "").join(" "),
+    element.getAttribute("aria-disabled"), element.getAttribute("disabled"), element.getAttribute("hidden"),
+    element.getAttribute("title"), element.closest("[inert]") !== null,
+    ["INPUT", "SELECT", "TEXTAREA"].includes(element.tagName)
+      ? "" : (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 100),
+  ]);
+  const scope = globalThis as typeof globalThis & { __keyboardReviewRegistry?: ReviewRegistry };
+  scope.__keyboardReviewRegistry ??= new Map();
+  scope.__keyboardReviewRegistry.set(reviewId, {
+    document,
+    url: location.href,
+    fingerprint,
+    targets: candidates.map((element) => ({
+      element: new WeakRef(element),
+      parent: element.parentNode ? new WeakRef(element.parentNode) : null,
+      signature: fingerprint(element),
+    })),
+  });
 
   return {
     title: document.title,

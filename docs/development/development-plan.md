@@ -72,7 +72,7 @@ Deliver an open-source Chrome extension proof of concept that helps people inspe
 ## Completion criteria
 
 - The extension builds and loads as an unpacked Chrome extension, and the guide enables a developer to repeat that process.
-- The estimated review does not send input or alter the page. The separately confirmed active test clearly describes its risks and limitations.
+- Estimated inspection does not send input or alter the page. Selecting a finding can insert a temporary page outline, which may be observed by page scripts. The separately confirmed active test clearly describes its risks and limitations.
 - The estimated route and findings are understandable without relying on animation, color, or the screenshot.
 - Automated checks pass, and remaining differences from real Tab behavior are documented from the controlled fixture.
 

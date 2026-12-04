@@ -26,9 +26,9 @@ The report identifies controls by tag and available label and notes observed foc
 
 1. **Extension action and side panel:** The user opens the extension for a tab, starts a test, and views progress, the visualization, ordered list, and report. The side panel is keyboard operable and screen-reader accessible.
 2. **Session coordinator:** A Manifest V3 service worker manages one user-initiated test for the chosen tab. It handles permission and restricted-page errors, cancellation, tab changes, and reporting of incomplete results. It must not depend on permanent service-worker memory.
-3. **Page inspector:** A short-lived script reads the top-level page's current DOM and layout. It returns bounded, serializable element descriptors and geometry; it does not register page listeners or modify the page.
+3. **Page inspector:** A short-lived script reads the top-level page's current DOM and layout. It returns bounded, serializable element descriptors and geometry and retains weak references to the inspected elements for this review; it does not modify the page.
 4. **Estimator and rules:** Pure TypeScript logic estimates order and produces potential findings from the snapshot. Findings carry reasons and limitations, not conformance verdicts.
-5. **Visualization and report:** The side panel captures a single visible-tab screenshot locally and renders the estimated path and highlight over that screenshot, not into the page DOM. The ordered list and report provide a nonvisual alternative.
+5. **Visualization and report:** The side panel captures a single visible-tab screenshot locally and renders the estimated path over that screenshot. The ordered list and report provide a nonvisual alternative. On explicit finding selection only, the extension can add a temporary, non-interactive outline to the live page.
 
 The screenshot is an image of the viewport, not a live view of the page. Coordinates must be mapped from viewport CSS pixels to screenshot pixels. Targets outside the captured viewport remain available in the list and report, but cannot be accurately shown on the image. If the tab or viewport changes between inspection and capture, mark the visualization as potentially stale or stop the test rather than present it as current.
 
@@ -38,7 +38,7 @@ The screenshot is an image of the viewport, not a live view of the page. Coordin
 2. The user starts the test. Capture the selected tab identity, inspect its current top-level document, and capture the visible viewport. Fail explicitly if access or capture is unavailable.
 3. Estimate likely focusable elements and their order. Exclude elements that are provably unavailable for sequential focus; preserve uncertain cases for review instead of asserting they are unreachable.
 4. Present the ordered list and a screenshot visualization. Highlight targets in estimated order and connect visible targets. Provide pause and a nonanimated way to inspect the sequence; respect reduced-motion preferences.
-5. Show potential findings with an element identifier, a short reason, and a limitation or review guidance. Make a finding selectable from the list so the corresponding visible target can be highlighted in the screenshot.
+5. Show potential findings with an element identifier, a short reason, and a limitation or review guidance. Selecting a finding highlights the screenshot and attempts to outline the same, still-valid element in the live viewport. Do not scroll or focus the page; explain when the element is offscreen, hidden, stale, or cannot be accessed.
 6. Discard in-memory test data when the session is cleared or ends. If the page navigates, the tab closes, or the snapshot becomes invalid, stop or mark the results stale and explain why.
 
 ## Estimation and findings
@@ -59,13 +59,14 @@ Each result should include an approximate element description (tag and available
 - Do not persist screenshots, element descriptors, or reports by default. No analytics, network transmission, or remote processing of page data.
 - Restrict work to the user-selected tab and explicit test action. Restricted pages, unavailable captures, permissions denied, tab navigation, cancellation, and worker interruption must produce a visible explanation, not an empty success report.
 - The side panel owns the in-memory results while open; if it closes or the worker restarts during a test, cancel safely or clearly report the interruption. Do not silently resume against a different page.
+- A finding outline inserts a pointer-transparent, assistive-technology-hidden overlay into the page DOM and schedules its removal after six seconds. It is removed earlier when the target moves or changes, another target is selected, or results are cleared; browser timer throttling can delay removal. Page mutation observers may react to insertion or removal. Element references are weak and checked against the reviewed document, parent, and identifying attributes before outlining.
 
 ## Feasibility and validation
 
 - Build a controlled fixture with native controls, positive and negative `tabindex`, hidden and disabled examples, decorative focus targets, and an intentionally keyboard-unreachable interactive element.
 - Compare the estimate against manually observed Chrome Tab navigation on the fixture. Document differences, and verify that the report labels uncertain and unsupported cases.
 - Validate CDP arrow input, cancellation, cleanup, and observations on the controlled fixture first. Do not treat fixture behavior as proof of safety on arbitrary sites.
-- Verify that the estimated review does not dispatch input, focus or click elements, submit forms, change values, scroll, or insert elements into the page.
+- Verify that the estimated inspection does not dispatch input, focus or click elements, submit forms, change values, scroll, or insert elements into the page. Verify that explicitly selecting a finding adds and removes only the temporary outline and does not send input or move focus.
 - Verify screenshot alignment, offscreen and stale states, keyboard-only operation, screen-reader list and report, reduced motion, cancellation, and restricted-page errors.
 - Include developer documentation for building the extension and manually loading the generated extension directory with Chrome's **Load unpacked** flow. Document reload steps, test fixture, permissions, and known limitations.
 

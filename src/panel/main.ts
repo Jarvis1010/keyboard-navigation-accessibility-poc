@@ -2,6 +2,7 @@ import { estimateFocusOrder } from "../analysis/estimate";
 import { chromeArrowEnvironment, runArrowSweep } from "../analysis/arrow-sweep";
 import type { ArrowSummary } from "../analysis/arrow-sweep";
 import { getPageStamp, inspectCurrentPage } from "../analysis/inspect";
+import { clearReviewHighlight, highlightFinding } from "../analysis/page-highlight";
 import type { ElementSnapshot, EstimatedResults, Finding, PageSnapshot } from "../analysis/model";
 import { hostPermissionForPage } from "./site-permission";
 import { initializeTabs } from "./tabs";
@@ -42,6 +43,7 @@ const orderTotal = getElement<HTMLSpanElement>("order-total");
 const issueTotal = getElement<HTMLSpanElement>("issue-total");
 const issueList = getElement<HTMLUListElement>("issue-list");
 const noIssues = getElement<HTMLParagraphElement>("no-issues");
+const findingNote = getElement<HTMLParagraphElement>("finding-note");
 const staleNote = getElement<HTMLParagraphElement>("stale-note");
 const arrowConsent = getElement<HTMLInputElement>("arrow-consent");
 const arrowStart = getElement<HTMLButtonElement>("start-arrow");
@@ -60,6 +62,10 @@ let selectedElementId: number | null = null;
 let playbackTimer: number | undefined;
 let cancelRequested = false;
 let activeTabId: number | null = null;
+let activeWindowId: number | null = null;
+let activeReviewId: string | null = null;
+let highlightVersion = 0;
+let highlightQueue: Promise<void> = Promise.resolve();
 let currentTab: chrome.tabs.Tab | undefined;
 let arrowController: AbortController | null = null;
 
@@ -111,6 +117,75 @@ function stopPlayback(): void {
   playButton.textContent = "Play route";
 }
 
+function clearPageOutline(forgetReview = false): void {
+  highlightVersion++;
+  const tabId = activeTabId;
+  const reviewId = activeReviewId;
+  if (tabId === null || reviewId === null) return;
+  highlightQueue = highlightQueue.then(async () => {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      func: clearReviewHighlight,
+      args: [reviewId, forgetReview],
+    });
+  }).catch((error: unknown) => {
+    console.error("Could not clear the page outline.", error);
+    if (activeReviewId === reviewId && !resultsSection.hidden) {
+      errorMessage.textContent = "Could not clear the page outline. It will expire automatically.";
+      errorMessage.hidden = false;
+    }
+  });
+}
+
+function outlineFinding(elementId: number, snapshot: PageSnapshot): void {
+  const tabId = activeTabId;
+  const windowId = activeWindowId;
+  const reviewId = activeReviewId;
+  if (tabId === null || windowId === null || reviewId === null || !staleNote.hidden) {
+    statusMessage.textContent = "The page may have changed. Start a new review before outlining a finding.";
+    return;
+  }
+  const version = ++highlightVersion;
+  statusMessage.textContent = "Locating the finding on the page…";
+  highlightQueue = highlightQueue.then(async () => {
+    if (version !== highlightVersion) return;
+    const [active] = await chrome.tabs.query({ active: true, windowId });
+    if (version !== highlightVersion) return;
+    if (active?.id !== tabId || active.url !== snapshot.url) {
+      throw new Error("The active page changed. Start a new review.");
+    }
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: highlightFinding,
+      args: [reviewId, elementId],
+    });
+    if (version !== highlightVersion) return;
+    if (!result?.result) throw new Error("Chrome returned no outline result.");
+    errorMessage.hidden = true;
+    switch (result.result) {
+      case "outlined":
+        statusMessage.textContent = "Finding outlined on the page for about 6 seconds. The outline clears if the element moves or changes.";
+        break;
+      case "offscreen":
+        statusMessage.textContent = "The element is outside the viewport. Scroll to it manually and select the finding again.";
+        break;
+      case "not-visible":
+        statusMessage.textContent = "The element is not currently visible, so it cannot be outlined.";
+        break;
+      case "stale":
+        statusMessage.textContent = "The element or page changed. Start a new review before outlining it.";
+        break;
+    }
+  }).catch((error: unknown) => {
+    console.error("Could not outline the page element.", error);
+    if (version === highlightVersion) {
+      errorMessage.textContent = `Could not outline the page element. ${error instanceof Error ? error.message : "Chrome returned an unknown error."}`;
+      errorMessage.hidden = false;
+      statusMessage.textContent = "The finding could not be outlined.";
+    }
+  });
+}
+
 function updateRoute(snapshot: PageSnapshot): void {
   const visible = visibleTargets(activeElements, snapshot.viewport);
   routeOverlay.setAttribute("viewBox", `0 0 ${snapshot.viewport.width} ${snapshot.viewport.height}`);
@@ -143,7 +218,10 @@ function updateRoute(snapshot: PageSnapshot): void {
 
 function selectTarget(index: number, snapshot: PageSnapshot, automatic = false): void {
   if (index < 0 || index >= activeElements.length) return;
-  if (!automatic) stopPlayback();
+  if (!automatic) {
+    stopPlayback();
+    clearPageOutline();
+  }
 
   currentIndex = index;
   selectedElementId = activeElements[index].id;
@@ -237,6 +315,7 @@ function renderFinding(finding: Finding, snapshot: PageSnapshot): HTMLLIElement 
         String(Number(issueButton.dataset.elementId) === selectedElementId),
       );
     });
+    outlineFinding(finding.elementId, snapshot);
   });
 
   item.append(button);
@@ -247,6 +326,7 @@ function renderFindings(findings: Finding[], snapshot: PageSnapshot): void {
   issueList.replaceChildren();
   issueTotal.textContent = String(findings.length);
   noIssues.hidden = findings.length > 0;
+  findingNote.hidden = findings.length === 0;
   for (const finding of findings) {
     issueList.append(renderFinding(finding, snapshot));
   }
@@ -311,6 +391,7 @@ function renderResults(
 function markResultsStale(message: string): void {
   if (resultsSection.hidden) return;
   stopPlayback();
+  clearPageOutline();
   staleNote.textContent = message;
   staleNote.hidden = false;
   statusMessage.textContent = message;
@@ -318,9 +399,12 @@ function markResultsStale(message: string): void {
 
 function clearResults(): void {
   stopPlayback();
+  clearPageOutline(true);
   activeElements = [];
   activeSnapshot = null;
   activeTabId = null;
+  activeWindowId = null;
+  activeReviewId = null;
   currentIndex = -1;
   selectedElementId = null;
   pageImage.removeAttribute("src");
@@ -368,9 +452,12 @@ async function runReview(
   permissionRequest: Promise<boolean>,
 ): Promise<void> {
   stopPlayback();
+  clearPageOutline(true);
   activeElements = [];
   activeSnapshot = null;
   activeTabId = null;
+  activeWindowId = null;
+  activeReviewId = null;
   selectedElementId = null;
   targetList.replaceChildren();
   issueList.replaceChildren();
@@ -405,10 +492,12 @@ async function runReview(
     }
 
     activeTabId = tabId;
+    activeWindowId = windowId;
+    activeReviewId = crypto.randomUUID();
     const [inspection] = await chrome.scripting.executeScript({
       target: { tabId },
       func: inspectCurrentPage,
-      args: [MAX_ELEMENTS],
+      args: [MAX_ELEMENTS, activeReviewId],
     });
     const snapshot = inspection?.result;
     if (!snapshot) {
@@ -469,6 +558,12 @@ async function runReview(
       statusMessage.textContent = "Review could not be completed.";
     }
   } finally {
+    if (resultsSection.hidden && activeReviewId !== null) {
+      clearPageOutline(true);
+      activeReviewId = null;
+      activeWindowId = null;
+      activeTabId = null;
+    }
     startButton.disabled = false;
     arrowStart.disabled = !arrowConsent.checked;
     cancelButton.hidden = true;
@@ -648,6 +743,8 @@ cancelButton.addEventListener("click", () => {
   cancelButton.disabled = true;
   statusMessage.textContent = "Stopping after the current Chrome operation…";
 });
+
+window.addEventListener("pagehide", () => clearPageOutline(true));
 
 previousButton.addEventListener("click", () => {
   if (activeSnapshot && currentIndex > 0) selectTarget(currentIndex - 1, activeSnapshot);

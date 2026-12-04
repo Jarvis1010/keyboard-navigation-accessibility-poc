@@ -18,6 +18,8 @@ Anyone who wants to test keyboard navigation. The proof of concept should not as
 4. The user can also review an accessible ordered list and element-specific findings.
 5. The extension explains that this is an estimate, not a real Tab test or an accessibility verdict.
 
+Selecting a potential finding can add a temporary, non-interactive outline to the corresponding page element. This does not focus or scroll the page, but it does add an overlay to the DOM, which page scripts may observe. The outline is not added automatically during the review.
+
 On the first review for a site, Chrome may ask the user to grant access to that HTTP(S) host. The extension does not request an all-sites host permission, but its required debugger permission provides broad debugging capability.
 
 Separately, the user can explicitly confirm an active arrow-key test for a non-production test page. This focuses controls and sends arrow keys, which can change data or trigger actions, including click handlers. It does not dispatch pointer clicks, Enter, or Space. The test reports limited observations rather than determining whether behavior is correct. The extension requires Chrome's broad debugger permission to provide this feature.

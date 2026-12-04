@@ -4,7 +4,7 @@ An open-source, vibe-coded proof of concept for a browser extension that helps p
 
 ## Status
 
-The TypeScript Chrome extension offers a read-only estimate of focus order and a separate, explicitly confirmed arrow-key test. **Use the active test only on non-production test pages:** focus and arrow keys can change page state or trigger actions. The extension requires Chrome's broad debugger permission for the active test. Findings and observations need human review; they are not accessibility verdicts.
+The TypeScript Chrome extension offers an estimate of focus order and a separate, explicitly confirmed arrow-key test. Selecting a finding can temporarily add a visual outline to the page; page scripts may detect that DOM change. **Use the active test only on non-production test pages:** focus and arrow keys can change page state or trigger actions. The extension requires Chrome's broad debugger permission for the active test. Findings and observations need human review; they are not accessibility verdicts.
 
 ## Development
 
