@@ -23,6 +23,24 @@
     <button type="button" tabindex="-1">Negative tabindex button</button>
     <button type="button" class="offscreen">Offscreen button</button>
     <div role="button">Interactive-looking element without tabindex</div>
-    <p id="details">This fixture has no event handlers that activate controls or change data.</p>
+    <fieldset>
+      <legend>Arrow-key fixture</legend>
+      <label><input type="radio" name="fixture-choice" checked /> First option</label>
+      <label><input type="radio" name="fixture-choice" /> Second option</label>
+    </fieldset>
+    <p id="details">This fixture uses local radio buttons and records arrow keys and clicks. It does not submit data.</p>
+    <p>Arrow key events: <span id="arrow-count">0</span>. Click events: <span id="click-count">0</span>.</p>
+    <script>
+      let arrows = 0;
+      let clicks = 0;
+      document.addEventListener("keydown", (event) => {
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+          document.getElementById("arrow-count").textContent = String(++arrows);
+        }
+      });
+      document.addEventListener("click", () => {
+        document.getElementById("click-count").textContent = String(++clicks);
+      });
+    </script>
   </body>
 </html>

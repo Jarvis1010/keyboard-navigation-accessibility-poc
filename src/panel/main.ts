@@ -1,4 +1,6 @@
 import { estimateFocusOrder } from "../analysis/estimate";
+import { chromeArrowEnvironment, runArrowSweep } from "../analysis/arrow-sweep";
+import type { ArrowSummary } from "../analysis/arrow-sweep";
 import { getPageStamp, inspectCurrentPage } from "../analysis/inspect";
 import type { ElementSnapshot, EstimatedResults, Finding, PageSnapshot } from "../analysis/model";
 import { hostPermissionForPage } from "./site-permission";
@@ -40,6 +42,12 @@ const issueTotal = getElement<HTMLSpanElement>("issue-total");
 const issueList = getElement<HTMLUListElement>("issue-list");
 const noIssues = getElement<HTMLParagraphElement>("no-issues");
 const staleNote = getElement<HTMLParagraphElement>("stale-note");
+const arrowConsent = getElement<HTMLInputElement>("arrow-consent");
+const arrowStart = getElement<HTMLButtonElement>("start-arrow");
+const arrowStop = getElement<HTMLButtonElement>("stop-arrow");
+const arrowStatus = getElement<HTMLParagraphElement>("arrow-status");
+const arrowResults = getElement<HTMLElement>("arrow-results");
+const arrowList = getElement<HTMLOListElement>("arrow-list");
 
 let activeElements: ElementSnapshot[] = [];
 let activeSnapshot: PageSnapshot | null = null;
@@ -49,6 +57,7 @@ let playbackTimer: number | undefined;
 let cancelRequested = false;
 let activeTabId: number | null = null;
 let currentTab: chrome.tabs.Tab | undefined;
+let arrowController: AbortController | null = null;
 
 async function refreshCurrentTab(): Promise<void> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -366,6 +375,7 @@ async function runReview(
   staleNote.hidden = true;
   resultsSection.hidden = true;
   startButton.disabled = true;
+  arrowStart.disabled = true;
   cancelButton.hidden = false;
   cancelButton.disabled = false;
   statusMessage.textContent = "Reading page structure and capturing the visible viewport…";
@@ -454,6 +464,7 @@ async function runReview(
     }
   } finally {
     startButton.disabled = false;
+    arrowStart.disabled = !arrowConsent.checked;
     cancelButton.hidden = true;
     cancelButton.disabled = false;
     if (cancelRequested) {
@@ -461,6 +472,124 @@ async function runReview(
     }
   }
 }
+
+function renderArrowResults(summary: ArrowSummary): void {
+  arrowResults.hidden = false;
+  arrowList.replaceChildren();
+  for (const result of summary.results) {
+    const observations = [
+      result.focusMoved ? "focus moved" : "no focus movement observed",
+      result.stateChanged ? "checked or ARIA state changed" : "no checked or ARIA state change observed",
+      result.pageScrolled ? "page scrolled" : "no page scroll observed",
+    ];
+    const item = document.createElement("li");
+    const incomplete = result.keysObserved < result.keysSent ? " Observations are incomplete." : "";
+    item.textContent = `${result.description}: ${result.keysSent} arrow keys sent; ${observations.join("; ")}.${incomplete}`;
+    arrowList.append(item);
+  }
+  const status = `Testing: ${summary.results.length} of ${summary.total} controls started.`;
+  if (arrowStatus.textContent !== status) arrowStatus.textContent = status;
+}
+
+async function startArrowTest(tab: chrome.tabs.Tab, permission: Promise<boolean>): Promise<void> {
+  const controller = new AbortController();
+  let debuggerAttached = false;
+  arrowController = controller;
+  arrowStart.disabled = true;
+  startButton.disabled = true;
+  arrowConsent.disabled = true;
+  arrowStop.hidden = false;
+  arrowStop.disabled = false;
+  arrowList.replaceChildren();
+  arrowResults.hidden = true;
+  arrowStatus.textContent = "Preparing the active test…";
+  markResultsStale("The active arrow-key test can change this page. Start a new review for a current estimate.");
+
+  const onActivated = (info: chrome.tabs.TabActiveInfo) => {
+    if (info.windowId === tab.windowId && info.tabId !== tab.id) controller.abort("The active tab changed.");
+  };
+  const onUpdated = (tabId: number, info: chrome.tabs.TabChangeInfo) => {
+    if (tabId === tab.id && (info.status === "loading" || info.url !== undefined)) controller.abort("The page navigated.");
+  };
+  const onRemoved = (tabId: number) => {
+    if (tabId === tab.id) controller.abort("The tested tab was closed.");
+  };
+  const onDetach = (source: chrome.debugger.Debuggee, reason: string) => {
+    if (source.tabId === tab.id) controller.abort(`Chrome detached the debugger: ${reason}.`);
+  };
+  const onPageHide = () => {
+    controller.abort("The side panel closed.");
+    if (debuggerAttached && tab.id !== undefined) {
+      void chrome.debugger.detach({ tabId: tab.id }).catch((error: unknown) => {
+        console.error("Could not detach the debugger when the panel closed.", error);
+      });
+    }
+  };
+  chrome.tabs.onActivated.addListener(onActivated);
+  chrome.tabs.onUpdated.addListener(onUpdated);
+  chrome.tabs.onRemoved.addListener(onRemoved);
+  chrome.debugger.onDetach.addListener(onDetach);
+  window.addEventListener("pagehide", onPageHide);
+  try {
+    if (!(await permission)) throw new Error("Site access was not granted. No page content was tested.");
+    const environment = chromeArrowEnvironment(tab);
+    const attach = environment.attach;
+    const detach = environment.detach;
+    environment.attach = async () => {
+      await attach();
+      debuggerAttached = true;
+    };
+    environment.detach = async () => {
+      await detach();
+      debuggerAttached = false;
+    };
+    const summary = await runArrowSweep(environment, controller.signal, renderArrowResults);
+    renderArrowResults(summary);
+    const coverage = summary.truncated ? " The control or inspection limit was reached; coverage is partial." : "";
+    arrowStatus.textContent = summary.reason
+      ? `Test stopped: ${summary.reason} Results may be partial.${coverage}`
+      : `Test finished: ${summary.results.length} of ${summary.total} controls started.${coverage} Review observations manually.`;
+  } catch (error) {
+    arrowStatus.textContent = `Test could not start: ${error instanceof Error ? error.message : "Chrome returned an unknown error."}`;
+  } finally {
+    chrome.tabs.onActivated.removeListener(onActivated);
+    chrome.tabs.onUpdated.removeListener(onUpdated);
+    chrome.tabs.onRemoved.removeListener(onRemoved);
+    chrome.debugger.onDetach.removeListener(onDetach);
+    window.removeEventListener("pagehide", onPageHide);
+    arrowController = null;
+    arrowConsent.checked = false;
+    arrowConsent.disabled = false;
+    arrowStart.disabled = true;
+    arrowStop.hidden = true;
+    startButton.disabled = false;
+  }
+}
+
+arrowConsent.addEventListener("change", () => {
+  arrowStart.disabled = !arrowConsent.checked;
+});
+
+arrowStart.addEventListener("click", () => {
+  if (!arrowConsent.checked || arrowController) return;
+  if (currentTab?.id === undefined || currentTab.windowId === undefined || !currentTab.url) {
+    arrowStatus.textContent = "Chrome could not identify the active web page. Reopen the panel from the page's toolbar button.";
+    return;
+  }
+  try {
+    const pattern = hostPermissionForPage(currentTab.url);
+    const permission = chrome.permissions.request({ origins: [pattern] });
+    void startArrowTest(currentTab, permission);
+  } catch (error) {
+    arrowStatus.textContent = `Test could not start: ${error instanceof Error ? error.message : "Chrome returned an unknown error."}`;
+  }
+});
+
+arrowStop.addEventListener("click", () => {
+  arrowController?.abort("Stopped by the user.");
+  arrowStop.disabled = true;
+  arrowStatus.textContent = "Stopping after the current Chrome operation…";
+});
 
 startButton.addEventListener("click", () => {
   if (currentTab?.id === undefined || currentTab.windowId === undefined || !currentTab.url) {

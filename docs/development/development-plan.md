@@ -11,12 +11,12 @@ Deliver an open-source Chrome extension proof of concept that helps people inspe
 ## Product and technical constraints
 
 - Inspect only the user-selected tab after an explicit action.
-- Do not send keyboard or pointer input, move focus, click, scroll, alter page content, or read form values.
+- The estimated review does not send input or move focus. The separate, explicitly confirmed active test focuses controls and sends arrow keys only on non-production test pages; it can change data or trigger actions. Do not dispatch pointer clicks, Enter, Space, or Tab, and do not read form values.
 - Present the route as an estimate, not a real Tab sequence or conformance verdict.
 - Keep screenshots and page descriptors in panel memory only. Do not persist or transmit them.
 - Treat offscreen, hidden, disabled, ARIA, and custom controls as evidence for human review, not automatic verdicts.
 - Respect reduced-motion preferences and provide controls and an ordered list that do not depend on animation or color.
-- Request optional host access only for the current HTTP(S) host after the user starts a review. The live-page workflow does not use the debugger API or request all-sites access.
+- Request optional host access only for the current HTTP(S) host. The required, broad debugger permission enables the explicitly confirmed active test; the estimated review does not attach the debugger.
 
 ## Phases and tasks
 
@@ -60,10 +60,19 @@ Deliver an open-source Chrome extension proof of concept that helps people inspe
 - [ ] Review the findings against the fixture, including false-positive risk for hidden, offscreen, and ARIA-disabled elements.
 - [ ] Re-run the manual-install steps from a clean checkout and update any instructions that do not match Chrome's current behavior.
 
+### Phase 6: Active arrow-key test
+
+- [x] Add an explicit non-production warning and per-run confirmation, bounded control sweep, stop control, and observed results.
+- [x] Add focused tests for arrow-only input, cancellation, invalid targets, focus movement, and debugger cleanup errors.
+- [x] Exercise the active sweep and stop behavior in Chrome on the controlled fixture. The user observed focus and checked-state changes on the radio controls and a partial result after stopping.
+- [x] Confirm debugger detachment after cancellation in Chrome; the stopped status reported no cleanup error.
+- [ ] Confirm debugger detachment after completion and panel closure in Chrome.
+- [ ] Verify keyboard-only and screen-reader access to the active-test controls and observations.
+
 ## Completion criteria
 
 - The extension builds and loads as an unpacked Chrome extension, and the guide enables a developer to repeat that process.
-- The review does not send input or alter the page, and the UI clearly describes what is and is not inspected.
+- The estimated review does not send input or alter the page. The separately confirmed active test clearly describes its risks and limitations.
 - The estimated route and findings are understandable without relying on animation, color, or the screenshot.
 - Automated checks pass, and remaining differences from real Tab behavior are documented from the controlled fixture.
 

@@ -17,7 +17,7 @@
       <section class="notice" aria-label="Test limitations">
         <span class="notice-mark" aria-hidden="true">i</span>
         <p>
-          This is an estimate, not a real Tab test. The page is inspected without sending
+          The estimated review is not a real Tab test. It inspects the page without sending
           keys, changing focus, scrolling, or altering page content. Results stay in this
           panel's memory. Chrome may ask for access to this site when you start. Clear
           results when you're finished.
@@ -33,6 +33,30 @@
         Start a review to see the estimated focus order.
       </p>
       <div id="error" class="error" role="alert" hidden></div>
+
+      <section class="arrow-sweep" aria-labelledby="arrow-heading">
+        <h2 id="arrow-heading">Active arrow-key test</h2>
+        <p><strong>Use only on non-production test pages.</strong> Focusing controls and sending arrow keys can
+          change selections, scroll, trigger site actions or click handlers, or modify data. Changes may not
+          be reversible. The extension does not send pointer clicks, Enter, or Space.</p>
+        <p>The extension requires Chrome's broad debugger permission. It attaches only for this test.
+          Results show observations, not whether behavior is correct.</p>
+        <label class="sweep-consent">
+          <input id="arrow-consent" type="checkbox" />
+          I understand the risks and confirm this is a non-production test page.
+        </label>
+        <div class="actions">
+          <button id="start-arrow" class="button button-secondary" type="button" disabled>Start arrow-key test</button>
+          <button id="stop-arrow" class="button button-secondary" type="button" hidden>Stop arrow-key test</button>
+        </div>
+        <p id="arrow-status" class="status" role="status" aria-live="polite"></p>
+        <div id="arrow-results" hidden>
+          <h3>Observed controls</h3>
+          <p class="coverage-note">Top-level document only, up to 40 controls. Focus movement ends testing
+            for that control. Changes to values are not read. No observation is a pass or failure.</p>
+          <ol id="arrow-list" class="arrow-list"></ol>
+        </div>
+      </section>
 
       <section id="results" class="results" aria-labelledby="results-heading" hidden>
         <div class="section-heading">

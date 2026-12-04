@@ -6,7 +6,7 @@ Status: Draft for review. This describes the product's first implementation dire
 
 Create a Chrome extension in TypeScript that helps anyone inspect the current page for potentially unreachable interactive elements and elements that may be inappropriate keyboard focus targets. Show a navigation visualization and an element-specific report, with an accessible ordered list.
 
-All page and test data stays on the device. The extension must not send page data to a remote service. A live-page test must not dispatch keyboard or pointer input, call focus or click, activate controls, submit forms, change field values, or scroll the page.
+All page and test data stays on the device. The extension must not send page data to a remote service. The estimated review does not dispatch input or focus controls. A separate, explicitly confirmed arrow-key test is active and must be used only on non-production test pages; it can change page state or trigger actions.
 
 No extension can guarantee that inspecting an arbitrary page has zero side effects. Reading the DOM and capturing a screenshot can still consume resources or coincide with page changes. The extension must describe its limits rather than promise zero side effects.
 
@@ -14,7 +14,13 @@ No extension can guarantee that inspecting an arbitrary page has zero side effec
 
 On a live page, estimate the sequential focus order from the current page's DOM and present it as an **approximation**, not as a recorded or simulated real Tab sequence. Animate or step through the estimated order in a local screenshot, highlighting each visible target and drawing a path between visible targets. Explain prominently that the browser's real navigation can differ.
 
-Do not send Tab to arbitrary pages. Even a Tab key event or focus change can run site handlers that modify data. Investigate Chrome DevTools Protocol (CDP) Tab input only against a locally controlled fixture with no side-effecting handlers. The result is a feasibility experiment, not permission to enable real input on live pages.
+Do not send Tab, Enter, Space, or pointer clicks. Even focus changes and arrow keys can run site handlers, trigger click handlers, change values, or submit data. The separate active test uses CDP arrow input only after the user confirms the warning for a non-production test page.
+
+## Active arrow-key test
+
+The test captures at most 40 visible, focusable controls from the top-level document and keeps references to those exact elements rather than reusing snapshot ordinals. It checks the active tab, page URL, target identity, and eligibility before input, then focuses each control and sends up to four arrow keys. If focus moves, it stops sending keys to that control. A stop button, navigation and tab-change listeners, and debugger detachment handle interruption; partial results and cleanup errors are shown. Browser operations already in flight cannot be recalled.
+
+The report identifies controls by tag and available label and notes observed focus movement, changes to checked or selected ARIA state, and page scrolling; it does not read form values. Labels can contain sensitive content and remain in panel memory only. These observations are incomplete: nested scrolling, other state changes, frames, shadow roots, delayed effects, and expected behavior are not assessed. A lack of observed change is not a pass. Existing estimates are marked stale when the active test starts.
 
 ## Components
 
@@ -48,8 +54,8 @@ Each result should include an approximate element description (tag and available
 
 ## Permissions, privacy, and lifecycle
 
-- Use `activeTab`, `scripting`, and `sidePanel` as required permissions. The side panel requests an optional permission for only the current HTTP(S) host when the user starts a review; do not request all-sites access.
-- No debugger permission is needed for the default live-page estimate. If the controlled-fixture experiment requires `debugger`, keep it out of the default live-page workflow and document its broad access and user consent requirements.
+- Use `activeTab`, `scripting`, `sidePanel`, and `debugger` as required permissions. The side panel requests an optional host permission only for the current HTTP(S) host when a review or active test starts; it does not request all-sites host access.
+- Chrome does not allow `debugger` to be optional. It grants powerful debugging capability beyond a single site and may cause a Chrome installation or update warning. The extension attaches only while the user runs the separately confirmed active test; the read-only review does not attach.
 - Do not persist screenshots, element descriptors, or reports by default. No analytics, network transmission, or remote processing of page data.
 - Restrict work to the user-selected tab and explicit test action. Restricted pages, unavailable captures, permissions denied, tab navigation, cancellation, and worker interruption must produce a visible explanation, not an empty success report.
 - The side panel owns the in-memory results while open; if it closes or the worker restarts during a test, cancel safely or clearly report the interruption. Do not silently resume against a different page.
@@ -58,8 +64,8 @@ Each result should include an approximate element description (tag and available
 
 - Build a controlled fixture with native controls, positive and negative `tabindex`, hidden and disabled examples, decorative focus targets, and an intentionally keyboard-unreachable interactive element.
 - Compare the estimate against manually observed Chrome Tab navigation on the fixture. Document differences, and verify that the report labels uncertain and unsupported cases.
-- Separately evaluate CDP `Input.dispatchKeyEvent` with the Chrome debugger on the controlled fixture; check focus order and failure modes. Do not treat feasibility on the fixture as proof of safety on arbitrary sites.
-- Verify that the live-page workflow does not dispatch input, focus or click elements, submit forms, change values, scroll, or insert elements into the page.
+- Validate CDP arrow input, cancellation, cleanup, and observations on the controlled fixture first. Do not treat fixture behavior as proof of safety on arbitrary sites.
+- Verify that the estimated review does not dispatch input, focus or click elements, submit forms, change values, scroll, or insert elements into the page.
 - Verify screenshot alignment, offscreen and stale states, keyboard-only operation, screen-reader list and report, reduced motion, cancellation, and restricted-page errors.
 - Include developer documentation for building the extension and manually loading the generated extension directory with Chrome's **Load unpacked** flow. Document reload steps, test fixture, permissions, and known limitations.
 
